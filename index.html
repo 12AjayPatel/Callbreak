@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>♠ Call Break — Live</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: 150 25% 12%; --fg: 45 30% 90%; --card: 150 20% 16%;
+      --gold: 45 70% 55%; --gold-fg: 150 25% 10%; --secondary: 150 15% 22%;
+      --muted: 150 10% 55%; --red: 0 72% 51%; --border: 150 15% 25%;
+      --felt: 150 25% 12%; --felt-l: 150 20% 18%; --r: 0.75rem;
+    }
+    body { background: hsl(var(--bg)); color: hsl(var(--fg)); font-family: 'Inter', sans-serif; min-height: 100vh; }
+    h1,h2,h3 { font-family: 'Playfair Display', serif; }
+
+    .gold-text {
+      background: linear-gradient(135deg, hsl(45 80% 70%), hsl(45 70% 55%), hsl(40 60% 40%));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .felt {
+      background: radial-gradient(ellipse at center, hsl(var(--felt-l)), hsl(var(--felt)));
+      border: 1px solid hsl(var(--border)); border-radius: var(--r);
+      box-shadow: 0 0 20px hsl(var(--gold) / 0.12), 0 0 40px hsl(var(--gold) / 0.05);
+    }
+
+    /* ── HEADER ── */
+    header { text-align: center; padding: 1.25rem 1rem 0.5rem; }
+    header h1 { font-size: clamp(1.8rem, 5vw, 2.8rem); font-weight: 800; }
+    header p { color: hsl(var(--muted)); font-size: 0.8rem; margin-top: 0.2rem; }
+    .header-row { display: flex; justify-content: center; align-items: center; gap: 0.5rem; margin-top: 0.6rem; flex-wrap: wrap; padding: 0 1rem; }
+
+    /* ── CONNECTION BADGE ── */
+    .conn-badge { padding: 0.28rem 0.75rem; border-radius: 2rem; font-size: 0.72rem; font-weight: 700; display: flex; align-items: center; gap: 0.35rem; border: 1px solid transparent; }
+    .conn-badge.connecting  { background: hsl(40 50% 20%);  color: hsl(40 60% 65%);  border-color: hsl(40 40% 30%); }
+    .conn-badge.connected   { background: hsl(150 40% 15%); color: hsl(150 50% 60%); border-color: hsl(150 35% 25%); }
+    .conn-badge.disconnected{ background: hsl(0 40% 18%);   color: hsl(0 60% 60%);   border-color: hsl(0 35% 28%); }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; }
+    .dot.blink { animation: blink 1.2s ease-in-out infinite; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+    .btn-pill { padding: 0.32rem 0.9rem; border-radius: 2rem; border: 1px solid hsl(var(--border)); background: hsl(var(--secondary)); color: hsl(var(--muted)); font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: all 0.18s; font-family: 'Inter', sans-serif; }
+    .btn-pill:hover { color: hsl(var(--fg)); border-color: hsl(var(--gold) / 0.5); }
+    .btn-pill.active { background: hsl(var(--gold) / 0.15); color: hsl(var(--gold)); border-color: hsl(var(--gold) / 0.4); }
+
+    /* ── USER BADGE ── */
+    .user-badge { display: flex; align-items: center; gap: 0.4rem; padding: 0.28rem 0.75rem; border-radius: 2rem; background: hsl(var(--gold) / 0.12); border: 1px solid hsl(var(--gold) / 0.3); font-size: 0.72rem; font-weight: 600; color: hsl(var(--gold)); }
+    .user-badge .avatar { width: 20px; height: 20px; border-radius: 50%; background: hsl(var(--gold) / 0.35); display: flex; align-items: center; justify-content: center; font-size: 0.65rem; font-weight: 800; color: hsl(var(--gold-fg)); }
+    .logout-x { color: hsl(var(--muted)); cursor: pointer; font-size: 0.65rem; margin-left: 0.15rem; line-height: 1; }
+    .logout-x:hover { color: hsl(var(--red)); }
+
+    /* ── MAIN ── */
+    main { max-width: 42rem; margin: 0 auto; padding: 0.75rem 1rem 3rem; display: flex; flex-direction: column; gap: 1.25rem; }
+
+    /* ── LOBBY ── */
+    .lobby { padding: 2rem; text-align: center; }
+    .lobby h2 { font-size: clamp(1.4rem,3vw,1.8rem); margin-bottom: 0.5rem; }
+    .lobby-sub { color: hsl(var(--muted)); font-size: 0.85rem; margin-bottom: 2rem; }
+    .lobby-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem; }
+    @media(max-width:480px){ .lobby-actions { grid-template-columns: 1fr; } }
+    .lobby-card { background: hsl(var(--secondary)); border: 1px solid hsl(var(--border)); border-radius: 0.75rem; padding: 1.5rem 1rem; cursor: pointer; transition: all 0.2s; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
+    .lobby-card:hover { border-color: hsl(var(--gold) / 0.5); background: hsl(var(--gold) / 0.07); transform: translateY(-2px); }
+    .lobby-card .icon { font-size: 2.2rem; }
+    .lobby-card .card-title { font-family: 'Playfair Display', serif; font-size: 1.05rem; font-weight: 700; }
+    .lobby-card .card-desc { font-size: 0.75rem; color: hsl(var(--muted)); }
+    .join-row { display: flex; gap: 0.5rem; }
+    .join-row input { flex: 1; }
+    .join-row .btn-j { padding: 0.7rem 1.2rem; font-size: 0.9rem; font-family: 'Inter', sans-serif; font-weight: 700; background: hsl(var(--gold)); color: hsl(var(--gold-fg)); border: none; border-radius: 0.5rem; cursor: pointer; white-space: nowrap; transition: filter 0.18s; }
+    .join-row .btn-j:hover { filter: brightness(1.1); }
+
+    /* ── GAME CODE BANNER ── */
+    .code-banner { background: hsl(150 40% 11%); border: 1px solid hsl(var(--gold) / 0.25); border-radius: var(--r); padding: 0.85rem 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
+    .code-info { display: flex; flex-direction: column; gap: 0.1rem; }
+    .code-label { font-size: 0.68rem; color: hsl(var(--muted)); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+    .code-value { font-family: 'Playfair Display', serif; font-size: 1.7rem; font-weight: 800; letter-spacing: 0.2em; color: hsl(var(--gold)); }
+    .code-actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+    .code-btn { padding: 0.35rem 0.85rem; border-radius: 0.4rem; border: 1px solid hsl(var(--border)); background: hsl(var(--secondary)); color: hsl(var(--muted)); font-size: 0.72rem; font-weight: 600; cursor: pointer; font-family: 'Inter', sans-serif; transition: all 0.15s; }
+    .code-btn:hover { color: hsl(var(--fg)); border-color: hsl(var(--gold) / 0.4); }
+    .code-viewers { font-size: 0.72rem; color: hsl(var(--muted)); display: flex; align-items: center; gap: 0.3rem; }
+    .viewer-dot { width: 5px; height: 5px; border-radius: 50%; background: #22c55e; display: inline-block; animation: blink 2s ease-in-out infinite; }
+
+    /* ── WATCHING BANNER ── */
+    .watch-banner { background: hsl(150 35% 12%); border: 1px solid hsl(150 30% 22%); border-radius: var(--r); padding: 0.6rem 1rem; display: flex; align-items: center; justify-content: center; gap: 0.6rem; font-size: 0.78rem; color: hsl(150 35% 65%); flex-wrap: wrap; }
+
+    /* ── SECTIONS ── */
+    .section { padding: 1.5rem; }
+    @media(min-width:640px){ .section { padding: 2rem; } }
+    .section h2 { font-size: clamp(1.4rem,3vw,1.8rem); text-align: center; margin-bottom: 0.25rem; }
+    .subtitle { text-align: center; color: hsl(var(--muted)); font-size: 0.85rem; margin-bottom: 1.25rem; }
+
+    /* ── GRID INPUTS ── */
+    .grid { display: grid; gap: 0.875rem; margin-bottom: 1.25rem; }
+    .grid.g2 { grid-template-columns: 1fr 1fr; }
+    @media(min-width:600px){ .grid.g4 { grid-template-columns: repeat(4,1fr); } }
+    .input-wrap { position: relative; }
+    .suit-icon { position: absolute; left: 0.7rem; top: 50%; transform: translateY(-50%); font-size: 1.1rem; color: hsl(var(--gold)); opacity: 0.8; }
+
+    input[type="text"], input[type="number"], input[type="email"], input[type="password"] {
+      width: 100%; padding: 0.7rem 0.9rem; border-radius: 0.5rem;
+      background: hsl(var(--secondary)); border: 1px solid hsl(var(--border));
+      color: hsl(var(--fg)); font-family: 'Inter', sans-serif; font-size: 0.875rem;
+      outline: none; transition: box-shadow 0.18s, opacity 0.18s;
+    }
+    input:focus { box-shadow: 0 0 0 2px hsl(var(--gold) / 0.7); }
+    input::placeholder { color: hsl(var(--muted)); }
+    input[type="text"].suit-pad { padding-left: 2.2rem; }
+    input[type="number"] { text-align: center; font-size: 1.1rem; font-weight: 700; -moz-appearance: textfield; }
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+    input[type="number"]:read-only { opacity: 0.18; pointer-events: none; }
+    input[type="number"].active-turn { animation: glow 2s ease-in-out infinite; }
+    @keyframes glow { 0%,100%{box-shadow:0 0 0 2px hsl(var(--gold))} 50%{box-shadow:0 0 0 2px hsl(var(--gold)),0 0 18px hsl(var(--gold)/0.35)} }
+
+    .num-label { text-align: center; font-weight: 600; font-size: 0.8rem; margin-bottom: 0.4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .num-label.active-turn { color: hsl(var(--gold)); }
+
+    .player-lock-btn { width: 100%; margin-top: 0.35rem; padding: 0.3rem 0.5rem; border-radius: 0.4rem; border: 1px solid hsl(var(--border)); background: hsl(var(--secondary)); color: hsl(var(--muted)); font-size: 0.72rem; font-weight: 600; cursor: pointer; font-family: 'Inter', sans-serif; transition: all 0.15s; }
+    .player-lock-btn:disabled { opacity: 0.25; cursor: not-allowed; }
+    .player-lock-btn.locked { background: hsl(var(--gold) / 0.18); color: hsl(var(--gold)); border-color: hsl(var(--gold) / 0.45); cursor: default; }
+    .player-lock-btn:not(.locked):not(:disabled):hover { color: hsl(var(--fg)); border-color: hsl(var(--gold) / 0.4); }
+
+    /* ── BUTTONS ── */
+    .btn { width: 100%; padding: 0.75rem; border-radius: 0.5rem; border: none; cursor: pointer; font-family: 'Playfair Display', serif; font-size: 1.05rem; font-weight: 700; letter-spacing: 0.04em; transition: filter 0.18s; }
+    .btn-gold { background: hsl(var(--gold)); color: hsl(var(--gold-fg)); }
+    .btn-gold:hover { filter: brightness(1.1); }
+    .btn-gold:disabled { opacity: 0.38; cursor: not-allowed; filter: none; }
+    .btn-ghost { width: auto; margin: 0 auto; display: block; padding: 0.45rem 1.4rem; background: hsl(var(--secondary)); color: hsl(var(--muted)); border: 1px solid hsl(var(--border)); font-family: 'Inter', sans-serif; font-size: 0.85rem; font-weight: 400; border-radius: 0.5rem; cursor: pointer; transition: color 0.18s; }
+    .btn-ghost:hover { color: hsl(var(--fg)); }
+
+    /* ── SCOREBOARD ── */
+    table { width: 100%; font-size: 0.82rem; border-collapse: collapse; }
+    thead tr { border-bottom: 1px solid hsl(var(--border)); }
+    th { padding: 0.45rem; font-weight: 600; }
+    th:first-child { text-align: left; color: hsl(var(--muted)); }
+    th:not(:first-child) { text-align: center; }
+    tbody tr { border-bottom: 1px solid hsl(var(--border) / 0.4); }
+    td { padding: 0.65rem 0.45rem; }
+    td:first-child { color: hsl(var(--muted)); font-weight: 500; }
+    td:not(:first-child) { text-align: center; }
+    .sc { font-size: 0.95rem; font-weight: 700; }
+    .sc.neg { color: hsl(var(--red)); }
+    .sc.win { color: hsl(var(--gold)); }
+    .sc-detail { font-size: 0.7rem; color: hsl(var(--muted)); }
+    tfoot tr { border-top: 2px solid hsl(var(--gold) / 0.28); }
+    tfoot td { font-family: 'Playfair Display', serif; font-weight: 700; }
+    tfoot td:first-child { color: hsl(var(--gold)); }
+    .tot { font-size: 1.05rem; }
+    .tot.neg { color: hsl(var(--red)); }
+    .tot.lead { color: hsl(var(--gold)); }
+    .crown { display: block; font-size: 0.7rem; margin-top: 0.1rem; }
+
+    /* ── MODALS ── */
+    .modal-over { position: fixed; inset: 0; background: rgba(0,0,0,0.80); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 1rem; animation: fadeIn 0.16s ease; }
+    @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+    .modal { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--r); padding: 1.75rem; width: 100%; max-width: 400px; box-shadow: 0 24px 60px rgba(0,0,0,0.7); position: relative; animation: slideUp 0.2s ease; }
+    @keyframes slideUp { from{transform:translateY(16px);opacity:0} to{transform:translateY(0);opacity:1} }
+    .modal h3 { font-size: 1.4rem; text-align: center; margin-bottom: 1.25rem; }
+    .modal-x { position: absolute; top: 0.875rem; right: 0.875rem; background: none; border: none; color: hsl(var(--muted)); font-size: 1rem; cursor: pointer; padding: 0.2rem 0.45rem; border-radius: 0.25rem; transition: color 0.15s; }
+    .modal-x:hover { color: hsl(var(--fg)); }
+
+    /* Auth tabs */
+    .auth-tabs { display: flex; gap: 0; margin-bottom: 1.5rem; border-radius: 0.5rem; overflow: hidden; border: 1px solid hsl(var(--border)); }
+    .auth-tab { flex: 1; padding: 0.55rem; background: hsl(var(--secondary)); color: hsl(var(--muted)); border: none; font-family: 'Inter', sans-serif; font-size: 0.8rem; font-weight: 700; cursor: pointer; transition: all 0.15s; letter-spacing: 0.04em; text-transform: uppercase; }
+    .auth-tab.on { background: hsl(var(--gold) / 0.18); color: hsl(var(--gold)); }
+
+    .f-label { font-size: 0.72rem; color: hsl(var(--muted)); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; display: block; margin-bottom: 0.3rem; }
+    .f-group { margin-bottom: 0.875rem; }
+    .f-error { color: hsl(var(--red)); font-size: 0.78rem; text-align: center; min-height: 1.1rem; margin-bottom: 0.5rem; }
+
+    /* Stats modal */
+    .stats-modal { max-width: 440px; }
+    .tab-row { display: flex; gap: 0.4rem; margin-bottom: 1.25rem; }
+    .s-tab { flex: 1; padding: 0.45rem; border-radius: 0.4rem; border: 1px solid hsl(var(--border)); background: hsl(var(--secondary)); color: hsl(var(--muted)); font-family: 'Inter', sans-serif; font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: all 0.16s; }
+    .s-tab.on { background: hsl(var(--gold) / 0.16); color: hsl(var(--gold)); border-color: hsl(var(--gold) / 0.45); }
+    .stat-row { background: hsl(var(--secondary)); border-radius: 0.5rem; padding: 0.8rem; margin-bottom: 0.55rem; display: flex; align-items: center; gap: 0.75rem; }
+    .stat-rank { font-size: 1.3rem; min-width: 1.75rem; text-align: center; }
+    .stat-body { flex: 1; }
+    .stat-name { font-weight: 700; font-size: 0.88rem; margin-bottom: 0.25rem; }
+    .stat-sub { font-size: 0.68rem; color: hsl(var(--muted)); margin-top: 0.15rem; }
+    .bar-bg { height: 5px; background: hsl(var(--border)); border-radius: 3px; overflow: hidden; }
+    .bar { height: 100%; border-radius: 3px; transition: width 0.7s cubic-bezier(.4,0,.2,1); min-width: 2px; }
+    .bar.w { background: linear-gradient(90deg,hsl(45 60% 45%),hsl(45 80% 65%)); }
+    .bar.l { background: linear-gradient(90deg,hsl(0 55% 38%),hsl(0 72% 55%)); }
+    .stat-pct { font-size: 0.82rem; font-weight: 800; min-width: 2.75rem; text-align: right; }
+    .stat-pct.w { color: hsl(var(--gold)); }
+    .stat-pct.l { color: hsl(var(--red)); }
+    .stats-empty { text-align: center; color: hsl(var(--muted)); padding: 2rem 0; font-size: 0.88rem; line-height: 1.7; }
+    .stats-note { text-align: center; color: hsl(var(--muted)); font-size: 0.72rem; margin-top: 0.6rem; }
+
+    /* Toast */
+    .toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); padding: 0.7rem 1.25rem; border-radius: 0.5rem; z-index: 500; font-weight: 600; font-size: 0.82rem; pointer-events: none; box-shadow: 0 4px 18px rgba(0,0,0,0.4); animation: toastIn 0.22s ease; white-space: nowrap; }
+    .toast.err  { background: hsl(var(--red)); color: #fff; }
+    .toast.info { background: hsl(150 45% 25%); color: hsl(150 40% 80%); border: 1px solid hsl(150 35% 35%); }
+    @keyframes toastIn { from{opacity:0;transform:translateX(-50%) translateY(-12px)} to{opacity:1;transform:translateX(-50%) translateY(0)} }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1 class="gold-text">♠ Call Break</h1>
+  <p>Real-Time Score Tracker</p>
+  <div class="header-row">
+    <div class="conn-badge connecting" id="connBadge"><span class="dot blink"></span> Connecting…</div>
+    <!-- Shown when logged out -->
+    <button class="btn-pill" id="authBtn">🔐 Login / Sign Up</button>
+    <!-- Shown when logged in -->
+    <div id="userBadgeWrap" class="hidden">
+      <div class="user-badge">
+        <div class="avatar" id="userAvatar"></div>
+        <span id="userNameLabel"></span>
+        <span class="logout-x" id="logoutBtn" title="Logout">✕</span>
+      </div>
+    </div>
+    <button class="btn-pill" id="statsBtn">📊 Stats</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- NOT LOGGED IN PROMPT -->
+  <div id="loginPrompt" class="felt section" style="text-align:center;">
+    <h2 class="gold-text" style="margin-bottom:0.5rem;">Welcome to Call Break!</h2>
+    <p style="color:hsl(var(--muted));margin-bottom:1.5rem;font-size:0.9rem;line-height:1.7;">
+      Sign up or log in to create a game, share a live meeting code,<br>and track scores in real time.
+    </p>
+    <button class="btn btn-gold" id="promptAuthBtn" style="max-width:240px;margin:0 auto;">Get Started →</button>
+  </div>
+
+  <!-- LOBBY (shown when logged in, no active game) -->
+  <div id="lobbySection" class="felt lobby hidden">
+    <h2 class="gold-text">Game Lobby</h2>
+    <p class="lobby-sub">Create a new game or join a friend's game with their code</p>
+    <div class="lobby-actions">
+      <div class="lobby-card" id="createGameBtn">
+        <div class="icon">🃏</div>
+        <div class="card-title">Create Game</div>
+        <div class="card-desc">Start a new game &amp; get a 6-letter meeting code</div>
+      </div>
+      <div class="lobby-card" id="joinGameCard">
+        <div class="icon">🔗</div>
+        <div class="card-title">Join &amp; Watch</div>
+        <div class="card-desc">Enter a code to watch someone's game live</div>
+      </div>
+    </div>
+    <div id="joinRow" class="join-row hidden">
+      <input type="text" id="joinCodeInput" placeholder="Enter 6-letter code  e.g. AB3K9Z" maxlength="6"
+             style="text-transform:uppercase;letter-spacing:0.18em;font-weight:700;font-size:1rem;text-align:center;">
+      <button class="btn-j" id="joinSubmitBtn">Join →</button>
+    </div>
+  </div>
+
+  <!-- GAME CODE BANNER (host sees this) -->
+  <div id="codeBanner" class="code-banner hidden">
+    <div class="code-info">
+      <div class="code-label">🎮 Meeting Code — Share this to let others watch live</div>
+      <div class="code-value" id="codeDisplay">------</div>
+    </div>
+    <div class="code-actions">
+      <button class="code-btn" id="copyCodeBtn">📋 Copy Code</button>
+      <button class="code-btn" id="shareCodeBtn">🔗 Share</button>
+      <div class="code-viewers"><span class="viewer-dot"></span><span id="viewerCount">live</span></div>
+    </div>
+  </div>
+
+  <!-- WATCHING BANNER (spectators see this) -->
+  <div id="watchBanner" class="watch-banner hidden">
+    <span class="dot blink" style="color:#22c55e;"></span>
+    Watching live · Game&nbsp;<strong id="watchCode" style="letter-spacing:0.1em;color:hsl(var(--gold));"></strong>
+    <button class="code-btn" id="leaveGameBtn" style="margin-left:0.25rem;">Leave</button>
+  </div>
+
+  <!-- PLAYER SETUP -->
+  <div id="setup" class="felt section hidden">
+    <h2 class="gold-text">Player Setup</h2>
+    <p class="subtitle">&nbsp;</p>
+    <div class="grid g2">
+      <div class="input-wrap"><span class="suit-icon">♠</span><input type="text" class="suit-pad pname" data-idx="0" placeholder="Player 1" maxlength="15"></div>
+      <div class="input-wrap"><span class="suit-icon">♥</span><input type="text" class="suit-pad pname" data-idx="1" placeholder="Player 2" maxlength="15"></div>
+      <div class="input-wrap"><span class="suit-icon">♦</span><input type="text" class="suit-pad pname" data-idx="2" placeholder="Player 3" maxlength="15"></div>
+      <div class="input-wrap"><span class="suit-icon">♣</span><input type="text" class="suit-pad pname" data-idx="3" placeholder="Player 4" maxlength="15"></div>
+    </div>
+    <div class="grid g2" style="margin-bottom:1.25rem;">
+      <div>
+        <label style="display:block;text-align:center;font-weight:600;margin-bottom:0.4rem;color:hsl(var(--gold));font-size:0.85rem;">Rounds</label>
+        <input type="number" id="numRounds" min="1" max="20" value="5">
+      </div>
+      <div>
+        <label style="display:block;text-align:center;font-weight:600;margin-bottom:0.4rem;color:hsl(var(--red));font-size:0.85rem;">Fine (last place)</label>
+        <input type="number" id="fineAmount" min="0" step="10" value="0">
+      </div>
+    </div>
+    <button id="startBtn" class="btn btn-gold" disabled>Deal Cards ♠</button>
+  </div>
+
+  <!-- CALL PHASE -->
+  <div id="callPhase" class="felt section hidden">
+    <h2 class="gold-text">Enter Calls</h2>
+    <p class="subtitle" id="callSub"></p>
+    <div class="grid g2 g4" id="callInputs"></div>
+    <button id="lockBtn" class="btn btn-gold">Lock Calls 🔒</button>
+  </div>
+
+  <!-- HANDS PHASE -->
+  <div id="handsPhase" class="felt section hidden">
+    <h2 class="gold-text">Enter Hands Made</h2>
+    <p class="subtitle" id="handsSub"></p>
+    <div class="grid g2 g4" id="handsInputs"></div>
+    <button id="submitBtn" class="btn btn-gold">Submit Round ✋</button>
+  </div>
+
+  <!-- SCOREBOARD -->
+  <div id="scoreboard" class="felt section hidden" style="overflow-x:auto;">
+    <h2 class="gold-text" id="sbTitle" style="margin-bottom:0.875rem;">Live Scoreboard</h2>
+    <table>
+      <thead><tr id="tHead"></tr></thead>
+      <tbody id="tBody"></tbody>
+      <tfoot><tr id="tFoot"></tr></tfoot>
+    </table>
+  </div>
+
+  <button id="resetBtn" class="btn-ghost hidden">↩ Reset Game</button>
+
+</main>
+
+<!-- ════════════ AUTH MODAL ════════════ -->
+<div id="authModal" class="modal-over hidden">
+  <div class="modal">
+    <button class="modal-x" id="authX">✕</button>
+    <h3 class="gold-text">♠ Call Break</h3>
+    <div class="auth-tabs">
+      <button class="auth-tab on" data-mode="login">Login</button>
+      <button class="auth-tab" data-mode="signup">Sign Up</button>
+    </div>
+    <!-- LOGIN -->
+    <div id="loginForm">
+      <div class="f-group">
+        <label class="f-label">Email</label>
+        <input type="email" id="loginEmail" placeholder="you@example.com" autocomplete="email">
+      </div>
+      <div class="f-group">
+        <label class="f-label">Password</label>
+        <input type="password" id="loginPwd" placeholder="••••••••" autocomplete="current-password">
+      </div>
+      <div class="f-error" id="loginErr"></div>
+      <button class="btn btn-gold" id="loginSubmit">Login →</button>
+    </div>
+    <!-- SIGNUP -->
+    <div id="signupForm" class="hidden">
+      <div class="f-group">
+        <label class="f-label">Your Name</label>
+        <input type="text" id="signupName" placeholder="Raju Bhai" maxlength="20" autocomplete="off">
+      </div>
+      <div class="f-group">
+        <label class="f-label">Email</label>
+        <input type="email" id="signupEmail" placeholder="you@example.com" autocomplete="email">
+      </div>
+      <div class="f-group">
+        <label class="f-label">Password <span style="font-weight:400;text-transform:none;letter-spacing:0;">(min 6 chars)</span></label>
+        <input type="password" id="signupPwd" placeholder="••••••••" autocomplete="new-password">
+      </div>
+      <div class="f-error" id="signupErr"></div>
+      <button class="btn btn-gold" id="signupSubmit">Create Account →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════ STATS MODAL ════════════ -->
+<div id="statsModal" class="modal-over hidden">
+  <div class="modal stats-modal">
+    <button class="modal-x" id="statsX">✕</button>
+    <h3 class="gold-text">Player Stats</h3>
+    <div class="tab-row">
+      <button class="s-tab on" data-tab="win">🏆 Win %</button>
+      <button class="s-tab" data-tab="lose">💀 Loss %</button>
+    </div>
+    <div id="statsBody"></div>
+    <p class="stats-note" id="statsNote"></p>
+  </div>
+</div>
+
+<!-- ════════════ ALERT MODAL ════════════ -->
+<div id="alertModal" class="modal-over hidden">
+  <div class="modal" style="text-align:center;">
+    <h3 id="alertTitle" style="margin-bottom:0.75rem;"></h3>
+    <p id="alertBody" style="white-space:pre-line;line-height:1.8;margin-bottom:1.25rem;font-size:0.95rem;"></p>
+    <button class="btn btn-gold" id="alertOk">OK</button>
+  </div>
+</div>
+
+<script>
+/* ════════════════════════════════════════
+   APP STATE
+════════════════════════════════════════ */
+let state = {
+  players: ['','','',''], rounds: [], totalRounds: 5, fineAmount: 0,
+  phase: 'setup', currentCalls: [null,null,null,null], currentHands: ['','','',''],
+  activePlayerIndex: 0, firstCallPlayer: 0
+};
+let history     = [];
+let activeTab   = 'win';
+let ws          = null;
+let currentUser = null;   // { email, name }
+let currentToken= null;
+let currentGameCode = null;
+let isWatcher   = false;  // true = spectator (read-only)
+
+const $  = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+const WS_URL = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
+
+/* ════════════════════════════════════════
+   WEBSOCKET
+════════════════════════════════════════ */
+function connect() {
+  setConn('connecting');
+  try { ws = new WebSocket(WS_URL); } catch(e) { setConn('disconnected'); return; }
+
+  ws.onopen = () => {
+    setConn('connected');
+    const saved = localStorage.getItem('cb_token');
+    if (saved) send({ type: 'resumeSession', token: saved });
+  };
+
+  ws.onmessage = ({ data }) => {
+    let msg; try { msg = JSON.parse(data); } catch(e) { return; }
+    switch (msg.type) {
+
+      case 'authOk':
+        currentUser  = msg.user;
+        currentToken = msg.token;
+        localStorage.setItem('cb_token', msg.token);
+        $('#authModal').classList.add('hidden');
+        renderUserBadge();
+        if (!currentGameCode) renderLobby();
+        if (!msg.silent) toast(`✅ Welcome, ${msg.user.name}!`, 'info');
+        break;
+
+      case 'authError':
+        $('#loginErr').textContent  = msg.message;
+        $('#signupErr').textContent = msg.message;
+        break;
+
+      case 'sessionInvalid':
+        localStorage.removeItem('cb_token');
+        currentUser = null; currentToken = null;
+        renderUserBadge(); renderLobby();
+        break;
+
+      case 'gameCreated':
+        currentGameCode = msg.gameCode;
+        isWatcher = false;
+        state = msg.state;
+        showGameCode(msg.gameCode);
+        renderGameUI();
+        toast(`🎮 Game created! Share code: ${msg.gameCode}`, 'info');
+        break;
+
+      case 'joinOk':
+        currentGameCode = msg.gameCode;
+        isWatcher = true;
+        state = msg.state;
+        history = msg.history || [];
+        showWatchBanner(msg.gameCode);
+        renderGameUI();
+        toast(`👀 Watching game ${msg.gameCode}`, 'info');
+        break;
+
+      case 'joinError':
+        toast(msg.message, 'err');
+        break;
+
+      case 'stateSync':
+        state   = msg.state;
+        history = msg.history || history;
+        repaintPhase();
+        renderBoard();
+        if (isWatcher) toast('🔄 Score updated!', 'info');
+        break;
+
+      case 'historyData':
+        history = msg.history || [];
+        renderStats(activeTab);
+        break;
+    }
+  };
+
+  ws.onclose = () => { setConn('disconnected'); setTimeout(connect, 3000); };
+  ws.onerror = () => ws.close();
+}
+
+function send(msg) {
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+}
+
+function setConn(s) {
+  const b = $('#connBadge');
+  b.className = 'conn-badge ' + s;
+  const dot   = s === 'disconnected' ? '' : `<span class="dot${s==='connecting'?' blink':''}"></span> `;
+  const label = s === 'connecting' ? 'Connecting…' : s === 'connected' ? 'Connected' : '⚠ Reconnecting…';
+  b.innerHTML = dot + label;
+}
+
+/* ════════════════════════════════════════
+   ALERTS & TOASTS
+════════════════════════════════════════ */
+function showAlert(title, body) {
+  $('#alertTitle').textContent = title;
+  $('#alertBody').textContent  = body;
+  $('#alertModal').classList.remove('hidden');
+}
+$('#alertOk').addEventListener('click',  () => $('#alertModal').classList.add('hidden'));
+$('#alertModal').addEventListener('click', e => { if(e.target===$('#alertModal')) $('#alertModal').classList.add('hidden'); });
+
+function toast(msg, type='err') {
+  const t = document.createElement('div');
+  t.className = `toast ${type}`; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => { t.style.opacity='0'; t.style.transition='opacity 0.3s'; setTimeout(()=>t.remove(),320); }, 3000);
+}
+
+/* ════════════════════════════════════════
+   AUTH UI
+════════════════════════════════════════ */
+function renderUserBadge() {
+  if (currentUser) {
+    $('#authBtn').classList.add('hidden');
+    $('#userBadgeWrap').classList.remove('hidden');
+    $('#userAvatar').textContent    = currentUser.name.charAt(0).toUpperCase();
+    $('#userNameLabel').textContent = currentUser.name;
+  } else {
+    $('#authBtn').classList.remove('hidden');
+    $('#userBadgeWrap').classList.add('hidden');
+  }
+}
+
+// Switch login/signup tabs
+$$('.auth-tab').forEach(tab => tab.addEventListener('click', () => {
+  $$('.auth-tab').forEach(t => t.classList.remove('on')); tab.classList.add('on');
+  const mode = tab.dataset.mode;
+  $('#loginForm').classList.toggle('hidden',  mode !== 'login');
+  $('#signupForm').classList.toggle('hidden', mode !== 'signup');
+  $('#loginErr').textContent = ''; $('#signupErr').textContent = '';
+  setTimeout(() => (mode === 'login' ? $('#loginEmail') : $('#signupName')).focus(), 50);
+}));
+
+function openAuth() {
+  $('#loginErr').textContent = ''; $('#signupErr').textContent = '';
+  // Always open on login tab
+  $$('.auth-tab').forEach(t => t.classList.remove('on'));
+  document.querySelector('.auth-tab[data-mode="login"]').classList.add('on');
+  $('#loginForm').classList.remove('hidden'); $('#signupForm').classList.add('hidden');
+  $('#authModal').classList.remove('hidden');
+  setTimeout(() => $('#loginEmail').focus(), 100);
+}
+$('#authBtn').addEventListener('click', openAuth);
+$('#promptAuthBtn').addEventListener('click', openAuth);
+$('#authX').addEventListener('click', () => $('#authModal').classList.add('hidden'));
+$('#authModal').addEventListener('click', e => { if(e.target===$('#authModal')) $('#authModal').classList.add('hidden'); });
+
+$('#loginSubmit').addEventListener('click', () => {
+  $('#loginErr').textContent = '';
+  const email = $('#loginEmail').value.trim();
+  const pass  = $('#loginPwd').value;
+  if (!email || !pass) { $('#loginErr').textContent = 'Please fill in all fields.'; return; }
+  send({ type: 'login', email, password: pass });
+});
+[$('#loginEmail'), $('#loginPwd')].forEach(el => el.addEventListener('keydown', e => { if(e.key==='Enter') $('#loginSubmit').click(); }));
+
+$('#signupSubmit').addEventListener('click', () => {
+  $('#signupErr').textContent = '';
+  const name  = $('#signupName').value.trim();
+  const email = $('#signupEmail').value.trim();
+  const pass  = $('#signupPwd').value;
+  if (!name || !email || !pass) { $('#signupErr').textContent = 'Please fill in all fields.'; return; }
+  send({ type: 'signup', name, email, password: pass });
+});
+[$('#signupName'), $('#signupEmail'), $('#signupPwd')].forEach(el => el.addEventListener('keydown', e => { if(e.key==='Enter') $('#signupSubmit').click(); }));
+
+$('#logoutBtn').addEventListener('click', () => {
+  send({ type: 'logout' });
+  localStorage.removeItem('cb_token');
+  currentUser = null; currentToken = null; currentGameCode = null; isWatcher = false;
+  state = freshState();
+  renderUserBadge(); renderLobby();
+  toast('Logged out', 'info');
+});
+
+/* ════════════════════════════════════════
+   LOBBY
+════════════════════════════════════════ */
+function renderLobby() {
+  const loggedIn = !!currentUser;
+  const inGame   = !!currentGameCode;
+  $('#loginPrompt').classList.toggle('hidden',  loggedIn || inGame);
+  $('#lobbySection').classList.toggle('hidden', !loggedIn || inGame);
+  if (!inGame) {
+    ['codeBanner','watchBanner','setup','callPhase','handsPhase','scoreboard','resetBtn']
+      .forEach(id => $('#'+id).classList.add('hidden'));
+  }
+}
+
+$('#createGameBtn').addEventListener('click', () => {
+  if (!currentUser) { openAuth(); return; }
+  send({ type: 'createGame' });
+});
+
+$('#joinGameCard').addEventListener('click', () => {
+  const row = $('#joinRow');
+  row.classList.toggle('hidden');
+  if (!row.classList.contains('hidden')) setTimeout(() => $('#joinCodeInput').focus(), 60);
+});
+
+$('#joinSubmitBtn').addEventListener('click', doJoin);
+$('#joinCodeInput').addEventListener('keydown', e => { if(e.key==='Enter') doJoin(); });
+function doJoin() {
+  const code = $('#joinCodeInput').value.toUpperCase().trim();
+  if (code.length !== 6) { toast('Enter the full 6-letter code'); return; }
+  send({ type: 'joinGame', gameCode: code });
+}
+
+/* ════════════════════════════════════════
+   GAME CODE BANNER
+════════════════════════════════════════ */
+function showGameCode(code) {
+  $('#codeBanner').classList.remove('hidden');
+  $('#watchBanner').classList.add('hidden');
+  $('#codeDisplay').textContent = code;
+}
+function showWatchBanner(code) {
+  $('#watchBanner').classList.remove('hidden');
+  $('#codeBanner').classList.add('hidden');
+  $('#watchCode').textContent = code;
+}
+
+$('#copyCodeBtn').addEventListener('click', () => {
+  const code = $('#codeDisplay').textContent;
+  navigator.clipboard.writeText(code).then(() => toast('📋 Code copied!', 'info'));
+});
+
+$('#shareCodeBtn').addEventListener('click', () => {
+  const code = $('#codeDisplay').textContent;
+  const text = `Join my Call Break game live! Code: ${code}\n${location.href}`;
+  if (navigator.share) {
+    navigator.share({ title: '♠ Call Break', text });
+  } else {
+    navigator.clipboard.writeText(text).then(() => toast('🔗 Share link copied!', 'info'));
+  }
+});
+
+$('#leaveGameBtn').addEventListener('click', () => {
+  currentGameCode = null; isWatcher = false;
+  state = freshState();
+  renderLobby();
+  toast('Left game', 'info');
+});
+
+/* ════════════════════════════════════════
+   GAME UI
+════════════════════════════════════════ */
+function renderGameUI() {
+  $('#loginPrompt').classList.add('hidden');
+  $('#lobbySection').classList.add('hidden');
+  repaintPhase();
+  renderBoard();
+  if (isWatcher) lockWatcher();
+}
+
+function lockWatcher() {
+  ['startBtn','lockBtn','submitBtn','resetBtn'].forEach(id => {
+    const el = $('#'+id);
+    if (el) { el.disabled=true; el.style.opacity='0.3'; el.style.cursor='not-allowed'; }
+  });
+  $$('input.pname, #numRounds, #fineAmount').forEach(el => { el.readOnly=true; el.style.pointerEvents='none'; });
+  $$('#callInputs input, #handsInputs input').forEach(el => { el.readOnly=true; });
+  $$('.player-lock-btn').forEach(el => { el.disabled=true; });
+}
+
+/* ════════════════════════════════════════
+   SCORE LOGIC
+════════════════════════════════════════ */
+function freshState() {
+  return { players:['','','',''], rounds:[], totalRounds:5, fineAmount:0, phase:'setup',
+           currentCalls:[null,null,null,null], currentHands:['','','',''], activePlayerIndex:0, firstCallPlayer:0 };
+}
+function calcScore(call, made) { return made >= call ? call*10 + (made-call) : -(call*10); }
+function getTotals() { return [0,1,2,3].map(i => state.rounds.reduce((s,r) => s+r.scores[i], 0)); }
+
+/* ════════════════════════════════════════
+   PHASE PAINTING
+════════════════════════════════════════ */
+function updateUI() {
+  $('#setup').classList.toggle('hidden',     state.phase !== 'setup');
+  $('#callPhase').classList.toggle('hidden', state.phase !== 'call');
+  $('#handsPhase').classList.toggle('hidden',state.phase !== 'hands');
+  $('#resetBtn').classList.toggle('hidden',  state.phase === 'setup');
+  renderBoard();
+}
+
+function buildInputs(container, names, phase) {
+  container.innerHTML = '';
+  const isCall = phase === 'call';
+  names.forEach((name, i) => {
+    const col = document.createElement('div');
+    if (isCall) {
+      col.innerHTML = `
+        <div class="num-label" id="label-${i}">${name}</div>
+        <input type="number" min="1" max="13" placeholder="1–13" data-idx="${i}">
+        <button class="player-lock-btn" data-lock-idx="${i}" disabled>Lock ✓</button>`;
+    } else {
+      col.innerHTML = `<div class="num-label">${name}</div>
+        <input type="number" min="0" max="13" placeholder="0–13" data-idx="${i}">`;
+    }
+    container.appendChild(col);
+  });
+
+  if (isCall) {
+    container.querySelectorAll('.player-lock-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (isWatcher) return;
+        const idx = +btn.dataset.lockIdx;
+        const inp = container.querySelector(`input[data-idx="${idx}"]`);
+        const val = parseInt(inp.value);
+        if (isNaN(val) || val < 1 || val > 13) { toast('Enter a value between 1 and 13'); return; }
+        state.currentCalls[idx] = val;
+        inp.readOnly = true; inp.classList.remove('active-turn');
+        document.getElementById(`label-${idx}`).classList.remove('active-turn');
+        btn.textContent = '✅ Locked'; btn.classList.add('locked'); btn.disabled = true;
+        setTimeout(() => moveNext(), 200);
+      });
+    });
+  }
+}
+
+function repaintPhase() {
+  updateUI();
+  if (state.phase === 'call') {
+    const rn = state.rounds.length + 1;
+    $('#callSub').textContent = `Round ${rn}/${state.totalRounds} — ${state.players[state.activePlayerIndex]}'s turn`;
+    buildInputs($('#callInputs'), state.players, 'call');
+    $$('#callInputs input').forEach((inp, idx) => {
+      if (state.currentCalls[idx] !== null) {
+        inp.value = state.currentCalls[idx]; inp.readOnly = true;
+        const btn = document.querySelector(`.player-lock-btn[data-lock-idx="${idx}"]`);
+        if (btn) { btn.textContent='✅ Locked'; btn.classList.add('locked'); btn.disabled=true; }
+      } else if (idx === state.activePlayerIndex) {
+        inp.classList.add('active-turn');
+        document.getElementById(`label-${idx}`).classList.add('active-turn');
+        const btn = document.querySelector(`.player-lock-btn[data-lock-idx="${idx}"]`);
+        if (btn) btn.disabled = false;
+      } else { inp.readOnly = true; }
+    });
+    updateLockBtn();
+  } else if (state.phase === 'hands') {
+    const rn = state.rounds.length + 1;
+    $('#handsSub').textContent = `Round ${rn}/${state.totalRounds} — How many hands did each player win?`;
+    buildInputs($('#handsInputs'), state.players, 'hands');
+  }
+  if (isWatcher) lockWatcher();
+}
+
+/* ════════════════════════════════════════
+   CALL PHASE
+════════════════════════════════════════ */
+function showCallPhase() {
+  if (state.rounds.length >= state.totalRounds) { showGameComplete(); return; }
+  state.phase = 'call';
+  state.currentCalls = [null,null,null,null];
+  state.firstCallPlayer = state.rounds.length % 4;
+  state.activePlayerIndex = state.firstCallPlayer;
+  const rn = state.rounds.length + 1;
+  $('#callSub').textContent = `Round ${rn}/${state.totalRounds} — ${state.players[state.activePlayerIndex]}'s turn`;
+  buildInputs($('#callInputs'), state.players, 'call');
+  const fi  = document.querySelector(`#callInputs input[data-idx="${state.activePlayerIndex}"]`);
+  const fb  = document.querySelector(`.player-lock-btn[data-lock-idx="${state.activePlayerIndex}"]`);
+  const fl  = document.getElementById(`label-${state.activePlayerIndex}`);
+  if (fi) { fi.classList.add('active-turn'); fi.readOnly=false; setTimeout(()=>fi.focus(),80); }
+  if (fb) fb.disabled = false;
+  if (fl) fl.classList.add('active-turn');
+  $$('#callInputs input').forEach((inp,idx) => { if(idx !== state.activePlayerIndex) inp.readOnly=true; });
+  updateLockBtn(); sync(); updateUI();
+}
+
+function updateLockBtn() { $('#lockBtn').disabled = !state.currentCalls.every(c => c !== null); }
+
+function moveNext() {
+  let tries = 0;
+  do { state.activePlayerIndex = (state.activePlayerIndex+1)%4; tries++; if(tries>4) break; }
+  while (state.currentCalls[state.activePlayerIndex] !== null && tries <= 4);
+  if (!state.currentCalls.every(c => c !== null)) {
+    $$('#callInputs input').forEach((inp,idx) => {
+      if (idx === state.activePlayerIndex && state.currentCalls[idx] === null) {
+        inp.readOnly = false; inp.classList.add('active-turn');
+        document.getElementById(`label-${idx}`).classList.add('active-turn');
+        const btn = document.querySelector(`.player-lock-btn[data-lock-idx="${idx}"]`);
+        if (btn) btn.disabled = false;
+        setTimeout(() => inp.focus(), 80);
+      }
+    });
+    const rn = state.rounds.length+1;
+    $('#callSub').textContent = `Round ${rn}/${state.totalRounds} — ${state.players[state.activePlayerIndex]}'s turn`;
+  }
+  updateLockBtn();
+}
+
+/* ════════════════════════════════════════
+   HANDS PHASE
+════════════════════════════════════════ */
+function showHandsPhase() {
+  state.phase = 'hands'; state.currentHands = ['','','',''];
+  const rn = state.rounds.length+1;
+  $('#handsSub').textContent = `Round ${rn}/${state.totalRounds} — How many hands did each player win?`;
+  buildInputs($('#handsInputs'), state.players, 'hands');
+  sync(); updateUI();
+}
+
+/* ════════════════════════════════════════
+   GAME COMPLETE
+════════════════════════════════════════ */
+function showGameComplete() {
+  state.phase = 'complete';
+  const totals = getTotals();
+  send({ type:'gameComplete', state, totals });
+  const ranked = totals.map((s,i) => ({ name:state.players[i], score:s })).sort((a,b) => b.score-a.score);
+  const emojis = ['🥇','🥈','🥉','4️⃣'];
+  let msg = '';
+  ranked.forEach((p,i) => {
+    const sc = p.score>0 ? `+${p.score}` : p.score;
+    msg += `${emojis[i]} ${p.name}: ${sc}`;
+    if (i===3 && state.fineAmount>0) msg += `  💸 Fine: ₹${state.fineAmount}`;
+    msg += '\n';
+  });
+  showAlert('🎊 Game Complete!', msg.trim());
+  updateUI();
+}
+
+/* ════════════════════════════════════════
+   SCOREBOARD
+════════════════════════════════════════ */
+function renderBoard() {
+  if (state.rounds.length === 0) { $('#scoreboard').classList.add('hidden'); return; }
+  $('#scoreboard').classList.remove('hidden');
+  $('#sbTitle').textContent = state.phase === 'complete' ? 'Final Scoreboard' : 'Live Scoreboard';
+  $('#tHead').innerHTML = `<th>Round</th>${state.players.map(n=>`<th>${n}</th>`).join('')}`;
+  $('#tBody').innerHTML = state.rounds.map((r,ri) => {
+    const mx = Math.max(...r.scores);
+    return `<tr><td>R${ri+1}</td>${r.scores.map((s,pi) => {
+      const c = s<0?'neg':s===mx?'win':'';
+      return `<td><div class="sc ${c}">${s>0?'+'+s:s}</div><div class="sc-detail">(${r.calls[pi]}→${r.hands[pi]})</div></td>`;
+    }).join('')}</tr>`;
+  }).join('');
+  const tots=getTotals(), mx=Math.max(...tots), mn=Math.min(...tots);
+  $('#tFoot').innerHTML = `<td>Total</td>${tots.map((t,i) => {
+    const lead=t===mx, lose=t===mn&&state.fineAmount>0;
+    const c = t<0?'neg':lead?'lead':'';
+    return `<td><span class="tot ${c}">${t>0?'+'+t:t}</span>
+      ${lead?'<span class="crown">👑</span>':''}
+      ${lose?'<span class="crown" style="color:hsl(var(--red))">💸</span>':''}</td>`;
+  }).join('')}`;
+}
+
+/* ════════════════════════════════════════
+   SYNC TO SERVER
+════════════════════════════════════════ */
+function sync() { if (currentGameCode && !isWatcher) send({ type:'stateUpdate', state }); }
+
+/* ════════════════════════════════════════
+   STATS
+════════════════════════════════════════ */
+$('#statsBtn').addEventListener('click', () => {
+  send({ type:'getHistory' });
+  $('#statsModal').classList.remove('hidden');
+  renderStats(activeTab);
+});
+$('#statsX').addEventListener('click', () => $('#statsModal').classList.add('hidden'));
+$('#statsModal').addEventListener('click', e => { if(e.target===$('#statsModal')) $('#statsModal').classList.add('hidden'); });
+$$('.s-tab').forEach(tab => tab.addEventListener('click', () => {
+  $$('.s-tab').forEach(t=>t.classList.remove('on')); tab.classList.add('on');
+  activeTab = tab.dataset.tab; renderStats(activeTab);
+}));
+
+function renderStats(tab) {
+  const el = $('#statsBody');
+  if (!history.length) {
+    el.innerHTML = '<div class="stats-empty">No completed games yet.<br>Finish a game to see player stats!</div>';
+    $('#statsNote').textContent = ''; return;
+  }
+  const allNames = [...new Set(history.flatMap(g=>g.players))];
+  const wins={},losses={},played={};
+  allNames.forEach(n => { wins[n]=0; losses[n]=0; played[n]=0; });
+  history.forEach(game => {
+    const mx=Math.max(...game.totals), mn=Math.min(...game.totals);
+    game.players.forEach((name,i) => {
+      played[name]=(played[name]||0)+1;
+      if(game.totals[i]===mx) wins[name]=(wins[name]||0)+1;
+      if(game.totals[i]===mn) losses[name]=(losses[name]||0)+1;
+    });
+  });
+  const wEmoji=['🥇','🥈','🥉','🏅','🃏'], lEmoji=['💀','😬','😅','😌','😊'];
+  if (tab==='win') {
+    const sorted = allNames.map(n=>({name:n,pct:played[n]?Math.round(wins[n]/played[n]*100):0,wins:wins[n],played:played[n]})).sort((a,b)=>b.pct-a.pct);
+    el.innerHTML = sorted.map((p,i)=>`
+      <div class="stat-row">
+        <div class="stat-rank">${wEmoji[i]||'🃏'}</div>
+        <div class="stat-body">
+          <div class="stat-name">${p.name}</div>
+          <div class="bar-bg"><div class="bar w" style="width:${p.pct}%"></div></div>
+          <div class="stat-sub">${p.wins} win${p.wins!==1?'s':''} / ${p.played} game${p.played!==1?'s':''}</div>
+        </div>
+        <div class="stat-pct w">${p.pct}%</div>
+      </div>`).join('');
+  } else {
+    const sorted = allNames.map(n=>({name:n,pct:played[n]?Math.round(losses[n]/played[n]*100):0,losses:losses[n],played:played[n]})).sort((a,b)=>b.pct-a.pct);
+    el.innerHTML = sorted.map((p,i)=>`
+      <div class="stat-row">
+        <div class="stat-rank">${lEmoji[i]||'😊'}</div>
+        <div class="stat-body">
+          <div class="stat-name">${p.name}</div>
+          <div class="bar-bg"><div class="bar l" style="width:${p.pct}%"></div></div>
+          <div class="stat-sub">${p.losses} loss${p.losses!==1?'es':''} / ${p.played} game${p.played!==1?'s':''}</div>
+        </div>
+        <div class="stat-pct l">${p.pct}%</div>
+      </div>`).join('');
+  }
+  $('#statsNote').textContent = `Based on last ${history.length} completed game${history.length>1?'s':''}`;
+}
+
+/* ════════════════════════════════════════
+   INPUT EVENTS
+════════════════════════════════════════ */
+document.addEventListener('input', e => {
+  if (isWatcher) return;
+  if (e.target.classList.contains('pname')) {
+    state.players[+e.target.dataset.idx] = e.target.value;
+    $('#startBtn').disabled = !state.players.every(n => n.trim().length > 0);
+  }
+  if (e.target.id === 'numRounds')  { const v=parseInt(e.target.value); if(!isNaN(v)&&v>=1&&v<=20) state.totalRounds=v; }
+  if (e.target.id === 'fineAmount') { const v=parseInt(e.target.value); if(!isNaN(v)&&v>=0) state.fineAmount=v; }
+});
+
+$('#startBtn').addEventListener('click', () => { if(state.players.every(n=>n.trim())) showCallPhase(); });
+$('#lockBtn').addEventListener('click',  () => { if(state.currentCalls.every(c=>c!==null&&c>=1&&c<=13)) showHandsPhase(); });
+
+$('#submitBtn').addEventListener('click', () => {
+  const vals = [...$('#handsInputs').querySelectorAll('input')].map(el => parseInt(el.value));
+  if (vals.some(v => isNaN(v)||v<0||v>13)) { toast('All values must be between 0 and 13'); return; }
+  const sum = vals.reduce((a,b)=>a+b,0);
+  if (sum !== 13) { toast(`⚠ Total hands (${sum}) must equal 13!`); return; }
+  state.currentHands = vals;
+  const scores = state.currentCalls.map((c,i) => calcScore(c, vals[i]));
+  state.rounds.push({ calls:[...state.currentCalls], hands:[...state.currentHands], scores });
+  sync();
+  showCallPhase();
+});
+
+$('#resetBtn').addEventListener('click', () => {
+  state = freshState();
+  $$('.pname').forEach(el => { el.value=''; el.readOnly=false; el.style.pointerEvents=''; });
+  $('#numRounds').value='5'; $('#fineAmount').value='0'; $('#startBtn').disabled=true;
+  send({ type:'reset', state });
+  updateUI();
+});
+
+/* ════════════════════════════════════════
+   BOOT
+════════════════════════════════════════ */
+renderLobby();
+renderUserBadge();
+connect();
+</script>
+</body>
+</html>
